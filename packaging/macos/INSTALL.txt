@@ -1,0 +1,8 @@
+DMT BUNDLE v1.0 — Dioalex Music Tools
+Includes DC-23 v1.0, DioVERB v0.3, DioGain v1.2 (red metallic).
+Run "Install DMT Bundle.pkg" and complete the system installation.
+Installs all three VST3 bundles into /Library/Audio/Plug-Ins/VST3.
+After installing, rescan plugins inside your DAW.
+IMPORTANT: This build is not Apple-notarized unless the GitHub Actions build has Developer ID secrets configured.
+A non-notarized PKG can be blocked by Gatekeeper. The workflow should not claim it is trusted/officially signed.
+The included uninstall script removes ONLY these three VST3 folders. Use on a trusted computer.

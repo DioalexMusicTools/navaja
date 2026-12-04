@@ -1,0 +1,94 @@
+name: DMT Bundle v1.0 - macOS DMG PKG and Windows EXE
+on:
+  push:
+    branches: [dmt-bundle-v1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  macos-bundle:
+    name: macOS Universal VST3, PKG and DMG
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      DMT_MAC_P12_BASE64: ${{ secrets.DMT_MAC_P12_BASE64 }}
+      DMT_MAC_P12_PASSWORD: ${{ secrets.DMT_MAC_P12_PASSWORD }}
+      DMT_MAC_DEVELOPER_ID: ${{ secrets.DMT_MAC_DEVELOPER_ID }}
+      DMT_MAC_INSTALLER_ID: ${{ secrets.DMT_MAC_INSTALLER_ID }}
+      DMT_APPLE_ID: ${{ secrets.DMT_APPLE_ID }}
+      DMT_APP_PASSWORD: ${{ secrets.DMT_APP_PASSWORD }}
+      DMT_TEAM_ID: ${{ secrets.DMT_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {ref: dmt-diogain-v1.2-red, path: sources/diogain}
+      - uses: actions/checkout@v4
+        with: {ref: dmt-dioverb-branded, path: sources/dioverb}
+      - uses: actions/checkout@v4
+        with: {ref: dmt-dc23-branded, path: sources/dc23}
+      - name: Configure and compile DioGain
+        run: |
+          cmake -S sources/diogain -B build/diogain -G Ninja -DCMAKE_BUILD_TYPE=Release '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build/diogain --target DioGain_VST3 DioGainMeterTests --parallel 3
+          ctest --test-dir build/diogain -C Release --output-on-failure
+      - name: Configure and compile DioVERB
+        run: |
+          cmake -S sources/dioverb -B build/dioverb -G Xcode '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build/dioverb --config Release --target DioVERBPlugin_VST3 dioverb_dsp_tests --parallel 3
+          ctest --test-dir build/dioverb -C Release --output-on-failure
+      - name: Configure and compile DC-23
+        run: |
+          cmake -S sources/dc23 -B build/dc23 -G Xcode '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build/dc23 --config Release --target DC23Plugin_VST3 dc23_dsp_tests --parallel 3
+          ctest --test-dir build/dc23 -C Release --output-on-failure
+      - name: Package all plugins into one macOS installer
+        run: bash packaging/macos/build.sh
+      - name: Upload macOS installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: DMT-Bundle-v1.0-macOS-Universal
+          path: |
+            dist/DMT-Bundle-v1.0-macOS.pkg
+            dist/DMT-Bundle-v1.0-macOS.dmg
+          if-no-files-found: error
+          retention-days: 30
+  windows-bundle:
+    name: Windows x64 VST3 and Setup EXE
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults: {run: {shell: pwsh}}
+    env:
+      DMT_WINDOWS_PFX_BASE64: ${{ secrets.DMT_WINDOWS_PFX_BASE64 }}
+      DMT_WINDOWS_PFX_PASSWORD: ${{ secrets.DMT_WINDOWS_PFX_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {ref: dmt-diogain-v1.2-red, path: sources/diogain}
+      - uses: actions/checkout@v4
+        with: {ref: dmt-dioverb-branded, path: sources/dioverb}
+      - uses: actions/checkout@v4
+        with: {ref: dmt-dc23-branded, path: sources/dc23}
+      - name: Build DioGain and run tests
+        run: |
+          cmake -S sources/diogain -B build/diogain -G 'Visual Studio 17 2022' -A x64
+          cmake --build build/diogain --config Release --target DioGain_VST3 DioGainMeterTests --parallel 3
+          ctest --test-dir build/diogain -C Release --output-on-failure
+      - name: Build DioVERB and run tests
+        run: |
+          cmake -S sources/dioverb -B build/dioverb -G 'Visual Studio 17 2022' -A x64
+          cmake --build build/dioverb --config Release --target DioVERBPlugin_VST3 dioverb_dsp_tests --parallel 3
+          ctest --test-dir build/dioverb -C Release --output-on-failure
+      - name: Build DC-23 and run tests
+        run: |
+          cmake -S sources/dc23 -B build/dc23 -G 'Visual Studio 17 2022' -A x64
+          cmake --build build/dc23 --config Release --target DC23Plugin_VST3 dc23_dsp_tests --parallel 3
+          ctest --test-dir build/dc23 -C Release --output-on-failure
+      - name: Package three VST3 plugins into one Windows EXE
+        run: ./packaging/windows/build.ps1
+      - name: Upload Windows EXE installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: DMT-Bundle-v1.0-Windows-x64
+          path: dist/DMT-Bundle-v1.0-Windows-x64-Setup.exe
+          if-no-files-found: error
+          retention-days: 30
