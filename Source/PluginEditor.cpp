@@ -112,6 +112,22 @@ void DioGainHardwareButton::paintButton(juce::Graphics& g, bool isOver, bool isD
     bevel(g, r, 4.0f, isOver ? top.brighter(0.08f) : top, bottom, pressed);
     g.setColour(juce::Colours::white.withAlpha(pressed ? 0.015f : 0.1f));
     g.fillRoundedRectangle(r.reduced(3.5f).removeFromTop(4.0f), 1.0f);
+    if (getName() == "dmt-settings") {
+        const auto cx = r.getCentreX(), cy = r.getCentreY();
+        juce::Path nut;
+        for (int n = 0; n < 6; ++n) {
+            const float a = float(n) * juce::MathConstants<float>::twoPi / 6.0f - 0.52f;
+            const float x = cx + 11.5f * std::cos(a);
+            const float y = cy + 11.5f * std::sin(a);
+            if (n == 0) nut.startNewSubPath(x, y); else nut.lineTo(x, y);
+        }
+        nut.closeSubPath();
+        g.setColour(pressed ? ivory : Color(0xff20252a));
+        g.fillPath(nut);
+        g.setColour(Color(0xff8d999e));
+        g.drawEllipse(cx-5.0f, cy-5.0f, 10.0f, 10.0f, 2.0f);
+        return;
+    }
     if (active) pilotLamp(g, r.getX() + 11.0f, r.getCentreY(), green, true, 3.0f);
     drawLabel(g, getButtonText(), r.getX() + (active ? 18.0f : 4.0f), r.getY() + (pressed ? 1 : 0),
          r.getWidth() - (active ? 20.0f : 8.0f), r.getHeight(), 11.0f,
@@ -136,12 +152,31 @@ DioGainAudioProcessorEditor::DioGainAudioProcessorEditor(DioGainAudioProcessor& 
         holdButton_.setButtonText(enabled ? "HOLD ON" : "HOLD OFF");
     };
     resetButton_.onClick = [this] { processor_.requestReset(); };
+    scaleButton_.setName("dmt-settings");
+    scaleButton_.setButtonText("");
+    scaleButton_.setTooltip("Settings / DMT");
     scaleButton_.onClick = [this] {
-        int next = processor_.getUiScalePercent() + 25;
-        if (next > 200) next = 50;
-        processor_.setUiScalePercent(next);
-        scale_ = next / 100.0f;
-        updateLayout();
+        juce::PopupMenu settings, scaleMenu;
+        for (int n : { 75, 90, 100, 110, 125, 150, 175, 200 })
+            scaleMenu.addItem(n, juce::String(n) + "%", true, processor_.getUiScalePercent() == n);
+        settings.addSubMenu("Scale", scaleMenu);
+        settings.addSeparator();
+        settings.addItem(999, "About DioGain");
+        juce::Component::SafePointer<DioGainAudioProcessorEditor> safe(this);
+        settings.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&scaleButton_), [safe](int selected) {
+            if (safe == nullptr) return;
+            if (selected >= 75 && selected <= 200) {
+                safe->processor_.setUiScalePercent(selected);
+                safe->scale_ = selected / 100.0f;
+                safe->updateLayout();
+            } else if (selected == 999) {
+                juce::AlertWindow::showMessageBoxAsync(
+                    juce::AlertWindow::InfoIcon, "About DioGain",
+                    "DioGain v1.2.0 - Analog Red Edition\n"
+                    "Input level analyzer / RMS & Peak\n"
+                    "Developed by Dioalex Music Tools");
+            }
+        });
     };
     addAndMakeVisible(practicalButton_);
     addAndMakeVisible(advancedButton_);
@@ -155,11 +190,11 @@ DioGainAudioProcessorEditor::DioGainAudioProcessorEditor(DioGainAudioProcessor& 
 void DioGainAudioProcessorEditor::updateModeButtons() {
     practicalButton_.setToggleState(!advanced_, juce::dontSendNotification);
     advancedButton_.setToggleState(advanced_, juce::dontSendNotification);
-    scaleButton_.setButtonText(juce::String(juce::roundToInt(scale_ * 100)) + "%");
+    scaleButton_.setButtonText("");
     holdButton_.setButtonText(processor_.isPeakHoldEnabled() ? "HOLD ON" : "HOLD OFF");
     holdButton_.setVisible(advanced_);
     resetButton_.setVisible(advanced_);
-    scaleButton_.setVisible(advanced_);
+    scaleButton_.setVisible(true);
 }
 
 void DioGainAudioProcessorEditor::updateLayout() {
@@ -181,8 +216,8 @@ void DioGainAudioProcessorEditor::resized() {
                            juce::roundToInt(199 * s), juce::roundToInt(49 * s));
     resetButton_.setBounds(juce::roundToInt(637 * s), juce::roundToInt(530 * s),
                             juce::roundToInt(199 * s), juce::roundToInt(49 * s));
-    scaleButton_.setBounds(juce::roundToInt((advancedWidth - 92) * s), juce::roundToInt(14 * s),
-                            juce::roundToInt(64 * s), juce::roundToInt(32 * s));
+    scaleButton_.setBounds(juce::roundToInt((right - 63) * s), juce::roundToInt(17 * s),
+                            juce::roundToInt(42 * s), juce::roundToInt(39 * s));
 }
 
 void DioGainAudioProcessorEditor::timerCallback() {
@@ -228,12 +263,22 @@ juce::String DioGainAudioProcessorEditor::formatDb(float db) {
 }
 
 void DioGainAudioProcessorEditor::drawChassis(juce::Graphics& g, Rect r) const {
-    bevel(g, r, 12.0f, Color(0xff545d62), Color(0xff272c30));
-    // Brushed-metal machining and softly irregular wear; deterministic, no image files.
-    for (int y = 7; y < juce::roundToInt(r.getHeight() - 7); y += 2) {
-        const auto intensity = 0.014f + 0.017f * std::abs(std::sin(y * 0.297f));
-        g.setColour(juce::Colours::white.withAlpha(intensity));
-        g.fillRect(r.getX() + 4, r.getY() + y, r.getWidth() - 8, 0.65f);
+    bevel(g, r, 12.0f, Color(0xff8b2832), Color(0xff2a070c));
+    // The owner's original red brushed-metal texture is embedded in the VST3.
+    static const auto metal = juce::ImageCache::getFromMemory(
+        BinaryData::DioGain_Red_Metal_png, BinaryData::DioGain_Red_Metal_pngSize);
+    if (metal.isValid()) {
+        const auto inner = r.reduced(4.0f);
+        g.saveState();
+        juce::Path clip;
+        clip.addRoundedRectangle(inner, 9.0f);
+        g.reduceClipRegion(clip);
+        g.drawImage(metal, juce::roundToInt(inner.getX()), juce::roundToInt(inner.getY()),
+                    juce::roundToInt(inner.getWidth()), juce::roundToInt(inner.getHeight()),
+                    0, 0, metal.getWidth(), metal.getHeight());
+        g.setColour(juce::Colours::black.withAlpha(0.26f));
+        g.fillRect(inner);
+        g.restoreState();
     }
     g.setColour(Color(0xffadb0ad).withAlpha(0.3f));
     g.drawRoundedRectangle(r.reduced(3.5f), 9.0f, 0.9f);
@@ -246,14 +291,21 @@ void DioGainAudioProcessorEditor::drawChassis(juce::Graphics& g, Rect r) const {
 void DioGainAudioProcessorEditor::drawHeader(juce::Graphics& g) const {
     const float w = advanced_ ? advancedWidth : practicalWidth;
     // Embossed nameplate, independent original identity.
-    bevel(g, { 33, 20, 54, 58 }, 5, Color(0xff5a6266), Color(0xff292f33));
-    drawLabel(g, "DG", 39, 32, 43, 35, 26, green, true, juce::Justification::centred);
+    bevel(g, { 33, 20, 54, 58 }, 5, Color(0xff6b1b23), Color(0xff200a0e));
+    static const auto logo = juce::ImageCache::getFromMemory(
+        BinaryData::DMT_Icon_png, BinaryData::DMT_Icon_pngSize);
+    if (logo.isValid())
+        g.drawImage(logo, 37, 24, 46, 48, 0, 0, logo.getWidth(), logo.getHeight());
     drawLabel(g, "DioGAIN", 99, 19, 310, 45, 33, ivory, true);
     drawLabel(g, advanced_ ? "DIOALEX MUSIC TOOLS  /  INPUT LEVEL ANALYZER" : "DIOALEX MUSIC TOOLS",
          100, advanced_ ? 60.0f : 91.0f, advanced_ ? 440.0f : 265.0f,
          16, 9.2f, muted, true);
-    if (advanced_) drawLabel(g, "SCALE", advancedWidth - 147, 17, 48, 25, 9.0f, ivory, true,
-                        juce::Justification::centredRight);
+    if (advanced_) {
+        static const auto brand = juce::ImageCache::getFromMemory(
+            BinaryData::DMT_Logo_png, BinaryData::DMT_Logo_pngSize);
+        if (brand.isValid())
+            g.drawImage(brand, 573, 8, 223, 53, 0, 0, brand.getWidth(), brand.getHeight());
+    }
     g.setColour(Color(0xffaab0af).withAlpha(0.38f));
     g.drawHorizontalLine(109, 30, w - 30);
     drawLabel(g, "MODE", advanced_ ? w - 344 : 127, 63, 45, 26, 10, ivory, true);
@@ -268,7 +320,7 @@ void DioGainAudioProcessorEditor::paint(juce::Graphics& g) {
     drawHeader(g);
     drawMeter(g, { 25, 133, 340, 587 }, reading_);
     if (advanced_) drawAdvancedPanel(g, reading_);
-    drawLabel(g, "DIOGAIN  •  V1.1  •  ZERO LATENCY  •  MONITOR ONLY",
+    drawLabel(g, "DIOGAIN  •  V1.2  •  ZERO LATENCY  •  MONITOR ONLY",
          35, 724, w - 70, 19, 9.8f, Color(0xff9ea49d), true,
          juce::Justification::centred);
     g.restoreState();
@@ -276,7 +328,7 @@ void DioGainAudioProcessorEditor::paint(juce::Graphics& g) {
 
 void DioGainAudioProcessorEditor::drawMeter(juce::Graphics& g, Rect frame,
                                               const diogain::MeterReading& reading) const {
-    bevel(g, frame, 5.0f, Color(0xffaab1b5), Color(0xff4c555a));
+    bevel(g, frame, 5.0f, Color(0xffa45762), Color(0xff42171d));
     inset(g, frame.reduced(7).withTrimmedTop(36).withTrimmedBottom(37), 5.0f);
     drawLabel(g, "INPUT / RMS", frame.getX() + 15, frame.getY() + 6, 209, 28,
          13.6f, Color(0xff131719), true);
@@ -349,7 +401,7 @@ void DioGainAudioProcessorEditor::drawAdvancedPanel(juce::Graphics& g,
     const bool hotPeak = currentPeak >= -6.0f;
     const auto statusColor = clipped ? hot : (hotPeak ? amber : levelColor(state));
 
-    bevel(g, { 384, 133, 490, 229 }, 5, Color(0xff9ca5a9), Color(0xff4a5154));
+    bevel(g, { 384, 133, 490, 229 }, 5, Color(0xff98434c), Color(0xff401920));
     inset(g, { 398, 147, 462, 198 }, 5);
     drawLabel(g, "RECORDING LEVEL", 418, 164, 300, 27, 13, Color(0xffc0c5bc), true);
     drawLabel(g, "RMS", 418, 202, 91, 26, 12, muted, true);
@@ -364,7 +416,7 @@ void DioGainAudioProcessorEditor::drawAdvancedPanel(juce::Graphics& g,
                hotPeak ? "PICO ALTO - CUIDADO" : levelText(state),
          458, 300, 369, 35, 18, statusColor, true);
 
-    bevel(g, { 384, 374, 490, 225 }, 5, Color(0xff9ca5a9), Color(0xff4a5154));
+    bevel(g, { 384, 374, 490, 225 }, 5, Color(0xff98434c), Color(0xff401920));
     inset(g, { 399, 388, 460, 125 }, 5);
     drawLabel(g, "PEAK / PEAK HOLD", 416, 393, 240, 21, 12.5f, ivory, true);
     drawLabel(g, reading.channelCount == 2 ? "LEFT" : "MIC", 417, 421, 133, 23, 10.5f, muted, true);
@@ -379,7 +431,7 @@ void DioGainAudioProcessorEditor::drawAdvancedPanel(juce::Graphics& g,
     drawLabel(g, "MAX " + formatDb(maxHold) + " dBFS", 416, 488, 250, 19,
          11.0f, muted, true);
 
-    bevel(g, { 384, 611, 490, 105 }, 5, Color(0xff9ca5a9), Color(0xff4a5154));
+    bevel(g, { 384, 611, 490, 105 }, 5, Color(0xff98434c), Color(0xff401920));
     inset(g, { 398, 623, 462, 78 }, 4);
     drawLabel(g, "TARGET WINDOW", 416, 631, 250, 22, 12.5f, muted, true);
     drawLabel(g, "-18 to -16 dBFS", 415, 654, 270, 31, 19, green, true);

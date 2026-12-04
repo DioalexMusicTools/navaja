@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DioGain VERSION 1.1.0 LANGUAGES C CXX)
+project(DioGain VERSION 1.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -48,6 +48,11 @@ juce_add_plugin(DioGain
     VST3_CATEGORIES "Fx" "Analyzer"
 )
 
+juce_add_binary_data(DMTBrandAssets SOURCES
+    Assets/DMT_Logo.png
+    Assets/DMT_Icon.png
+    Assets/DioGain_Red_Metal.png
+)
 juce_generate_juce_header(DioGain)
 
 target_sources(DioGain PRIVATE
@@ -65,6 +70,7 @@ target_compile_definitions(DioGain PUBLIC
 )
 
 target_link_libraries(DioGain PRIVATE
+    DMTBrandAssets
     juce::juce_audio_utils
     juce::juce_audio_processors
     juce::juce_gui_basics

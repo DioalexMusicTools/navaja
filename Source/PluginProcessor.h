@@ -39,7 +39,7 @@ public:
     bool isPeakHoldEnabled() const noexcept { return peakHoldEnabled_.load(std::memory_order_relaxed); }
     void setAdvancedMode(bool value) noexcept { advancedMode_.store(value, std::memory_order_relaxed); }
     bool isAdvancedMode() const noexcept { return advancedMode_.load(std::memory_order_relaxed); }
-    void setUiScalePercent(int value) noexcept { uiScalePercent_.store(std::max(50, std::min(200, value)), std::memory_order_relaxed); }
+    void setUiScalePercent(int value) noexcept { uiScalePercent_.store(std::max(75, std::min(200, value)), std::memory_order_relaxed); }
     int getUiScalePercent() const noexcept { return uiScalePercent_.load(std::memory_order_relaxed); }
 
 private:
