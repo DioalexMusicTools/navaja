@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include <BinaryData.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
