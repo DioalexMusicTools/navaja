@@ -1,0 +1,65 @@
+name: DioGain VST3 - macOS and Windows
+
+on:
+  push:
+    branches:
+      - diogain-vst3-ci
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos-vst3:
+    name: macOS Universal VST3 (Intel + Apple Silicon)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack DioGain sources
+        run: tar -xzf diogain-source.tar.gz
+      - name: Configure JUCE/CMake
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+      - name: Build VST3 and tests
+        run: cmake --build build --config Release --target DioGain_VST3 DioGainMeterTests --parallel 3
+      - name: Run meter tests
+        run: ctest --test-dir build --output-on-failure -C Release
+      - name: Package macOS VST3
+        run: |
+          test -d build/DioGain_artefacts/Release/VST3/DioGain.vst3
+          mkdir -p dist
+          ditto -c -k --keepParent build/DioGain_artefacts/Release/VST3/DioGain.vst3 dist/DioGain_v1.0_macOS_Universal_VST3.zip
+      - name: Upload macOS VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: DioGain-v1.0-macOS-Universal-VST3
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  windows-vst3:
+    name: Windows x64 VST3
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack DioGain sources
+        run: tar -xzf diogain-source.tar.gz
+      - name: Configure JUCE/CMake
+        run: cmake -S . -B build -G 'Visual Studio 17 2022' -A x64
+      - name: Build VST3 and tests
+        run: cmake --build build --config Release --target DioGain_VST3 DioGainMeterTests --parallel 3
+      - name: Run meter tests
+        run: ctest --test-dir build --output-on-failure -C Release
+      - name: Package Windows VST3
+        shell: pwsh
+        run: |
+          $plugin = 'build/DioGain_artefacts/Release/VST3/DioGain.vst3'
+          if (!(Test-Path $plugin)) { throw "VST3 output not found: $plugin" }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path $plugin -DestinationPath 'dist/DioGain_v1.0_Windows_x64_VST3.zip' -Force
+      - name: Upload Windows VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: DioGain-v1.0-Windows-x64-VST3
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 30
