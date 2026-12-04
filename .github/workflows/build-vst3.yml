@@ -1,9 +1,9 @@
-name: DioGain VST3 - macOS and Windows
+name: DioGain 1.1 - Analog VST3 macOS and Windows
 
 on:
   push:
     branches:
-      - diogain-vst3-ci
+      - diogain-v1.1-analog
   workflow_dispatch:
 
 permissions:
@@ -11,27 +11,64 @@ permissions:
 
 jobs:
   macos-vst3:
-    name: macOS Universal VST3 (Intel + Apple Silicon)
+    name: macOS Universal VST3 (Apple Silicon + Intel)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Unpack DioGain sources
-        run: tar -xzf diogain-source.tar.gz
-      - name: Configure JUCE/CMake
+      - name: Configure JUCE and CMake
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
       - name: Build VST3 and tests
         run: cmake --build build --config Release --target DioGain_VST3 DioGainMeterTests --parallel 3
-      - name: Run meter tests
+      - name: Test meter core
         run: ctest --test-dir build --output-on-failure -C Release
-      - name: Package macOS VST3
+      - name: Sign and verify macOS plug-in
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          MACOS_KEYCHAIN_PASSWORD: ${{ secrets.MACOS_KEYCHAIN_PASSWORD }}
         run: |
-          test -d build/DioGain_artefacts/Release/VST3/DioGain.vst3
+          set -euo pipefail
+          BUNDLE="build/DioGain_artefacts/Release/VST3/DioGain.vst3"
+          test -d "$BUNDLE"
+          if [[ -n "$MACOS_CERTIFICATE_P12" && -n "$MACOS_CERTIFICATE_PASSWORD" && -n "$MACOS_SIGNING_IDENTITY" && -n "$MACOS_KEYCHAIN_PASSWORD" ]]; then
+            echo 'Developer ID certificate provided through GitHub secrets.'
+            echo "$MACOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/dev-id.p12"
+            security create-keychain -p "$MACOS_KEYCHAIN_PASSWORD" "$RUNNER_TEMP/diogain-signing.keychain-db"
+            security set-keychain-settings -lut 21600 "$RUNNER_TEMP/diogain-signing.keychain-db"
+            security unlock-keychain -p "$MACOS_KEYCHAIN_PASSWORD" "$RUNNER_TEMP/diogain-signing.keychain-db"
+            security import "$RUNNER_TEMP/dev-id.p12" -k "$RUNNER_TEMP/diogain-signing.keychain-db" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$MACOS_KEYCHAIN_PASSWORD" "$RUNNER_TEMP/diogain-signing.keychain-db"
+            security list-keychains -d user -s "$RUNNER_TEMP/diogain-signing.keychain-db" login.keychain-db
+            codesign --force --deep --options runtime --timestamp --sign "$MACOS_SIGNING_IDENTITY" "$BUNDLE"
+            echo 'DIOGAIN_DEVELOPER_SIGNED=true' >> "$GITHUB_ENV"
+          else
+            echo 'Developer ID secrets unavailable: apply local ad-hoc signature only (NOT notarized).'
+            codesign --force --deep --sign - "$BUNDLE"
+            echo 'DIOGAIN_DEVELOPER_SIGNED=false' >> "$GITHUB_ENV"
+          fi
+          codesign --verify --deep --strict --verbose=2 "$BUNDLE"
+          codesign --display --verbose=2 "$BUNDLE"
+      - name: Package and optionally notarize macOS VST3
+        env:
+          MACOS_NOTARY_APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
+          MACOS_NOTARY_PASSWORD: ${{ secrets.MACOS_NOTARY_PASSWORD }}
+          MACOS_NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
+        run: |
+          set -euo pipefail
           mkdir -p dist
-          ditto -c -k --keepParent build/DioGain_artefacts/Release/VST3/DioGain.vst3 dist/DioGain_v1.0_macOS_Universal_VST3.zip
+          BUNDLE="build/DioGain_artefacts/Release/VST3/DioGain.vst3"
+          ARCHIVE="dist/DioGain_v1.1_macOS_Universal_VST3.zip"
+          ditto -c -k --keepParent "$BUNDLE" "$ARCHIVE"
+          if [[ "${DIOGAIN_DEVELOPER_SIGNED:-false}" == true && -n "$MACOS_NOTARY_APPLE_ID" && -n "$MACOS_NOTARY_PASSWORD" && -n "$MACOS_NOTARY_TEAM_ID" ]]; then
+            xcrun notarytool submit "$ARCHIVE" --apple-id "$MACOS_NOTARY_APPLE_ID" --password "$MACOS_NOTARY_PASSWORD" --team-id "$MACOS_NOTARY_TEAM_ID" --wait
+          else
+            echo 'Notarization skipped: Apple Developer ID / notarization secrets not configured.'
+          fi
       - name: Upload macOS VST3
         uses: actions/upload-artifact@v4
         with:
-          name: DioGain-v1.0-macOS-Universal-VST3
+          name: DioGain-v1.1-macOS-Universal-VST3
           path: dist/*.zip
           if-no-files-found: error
           retention-days: 30
@@ -41,25 +78,23 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
-      - name: Unpack DioGain sources
-        run: tar -xzf diogain-source.tar.gz
-      - name: Configure JUCE/CMake
+      - name: Configure JUCE and CMake
         run: cmake -S . -B build -G 'Visual Studio 17 2022' -A x64
       - name: Build VST3 and tests
         run: cmake --build build --config Release --target DioGain_VST3 DioGainMeterTests --parallel 3
-      - name: Run meter tests
+      - name: Test meter core
         run: ctest --test-dir build --output-on-failure -C Release
       - name: Package Windows VST3
         shell: pwsh
         run: |
           $plugin = 'build/DioGain_artefacts/Release/VST3/DioGain.vst3'
-          if (!(Test-Path $plugin)) { throw "VST3 output not found: $plugin" }
+          if (!(Test-Path $plugin)) { throw "VST3 not found: $plugin" }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path $plugin -DestinationPath 'dist/DioGain_v1.0_Windows_x64_VST3.zip' -Force
+          Compress-Archive -Path $plugin -DestinationPath 'dist/DioGain_v1.1_Windows_x64_VST3.zip' -Force
       - name: Upload Windows VST3
         uses: actions/upload-artifact@v4
         with:
-          name: DioGain-v1.0-Windows-x64-VST3
+          name: DioGain-v1.1-Windows-x64-VST3
           path: dist/*.zip
           if-no-files-found: error
           retention-days: 30
