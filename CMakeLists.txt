@@ -31,6 +31,7 @@ if(DIOVERB_BUILD_PLUGIN)
         COPY_PLUGIN_AFTER_BUILD FALSE
         VST3_CATEGORIES Fx)
 
+    juce_add_binary_data(DMTBrandAssets SOURCES Assets/DMT_Logo_Cyan.png)
     juce_generate_juce_header(DioVERBPlugin)
     target_sources(DioVERBPlugin PRIVATE
         Source/PluginProcessor.cpp
@@ -44,6 +45,7 @@ if(DIOVERB_BUILD_PLUGIN)
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0)
     target_link_libraries(DioVERBPlugin PRIVATE
+        DMTBrandAssets
         juce::juce_audio_utils
         juce::juce_audio_formats
         PUBLIC juce::juce_recommended_config_flags

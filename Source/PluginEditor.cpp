@@ -267,6 +267,13 @@ void DioVerbEditor::paint(juce::Graphics& g) {
     font(g,12,true);
     g.drawText("REVERSE REVERB • ADVANCED SPACE ENGINE",316,37,548,26,
                juce::Justification::centredLeft);
+    // Shared DMT brand mark; cyan accent matches DioVERB's palette.
+    static const auto dmtBrand = juce::ImageCache::getFromMemory(
+        BinaryData::DMT_Logo_Cyan_png, BinaryData::DMT_Logo_Cyan_pngSize);
+    if (dmtBrand.isValid())
+        g.drawImage(dmtBrand, 897, 18, 274, 63, 0, 0,
+                    dmtBrand.getWidth(), dmtBrand.getHeight());
+
     g.setColour(cyan);
     g.fillRoundedRectangle(juce::Rectangle<float>(1214,24,150,51),7.0f);
     g.setColour(bg);
