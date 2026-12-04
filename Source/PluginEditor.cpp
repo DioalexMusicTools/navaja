@@ -4,16 +4,16 @@
 namespace {
 using Rect = juce::Rectangle<float>;
 using Color = juce::Colour;
-constexpr Color bg { 0xff111315 };
-constexpr Color ivory { 0xffe0dfd8 };
-constexpr Color muted { 0xffa4aba9 };
-constexpr Color green { 0xff8fd657 };
-constexpr Color turquoise { 0xff66d3a6 };
-constexpr Color amber { 0xffffc447 };
-constexpr Color hot { 0xffef5246 };
-constexpr Color bezelDark { 0xff090b0b };
+const Color bg { 0xff111315 };
+const Color ivory { 0xffe0dfd8 };
+const Color muted { 0xffa4aba9 };
+const Color green { 0xff8fd657 };
+const Color turquoise { 0xff66d3a6 };
+const Color amber { 0xffffc447 };
+const Color hot { 0xffef5246 };
+const Color bezelDark { 0xff090b0b };
 
-void text(juce::Graphics& g, juce::String t, float x, float y, float w, float h,
+void drawLabel(juce::Graphics& g, juce::String t, float x, float y, float w, float h,
           float pts, Color c, bool bold = false,
           juce::Justification just = juce::Justification::centredLeft) {
     auto font = juce::Font { juce::FontOptions(pts) };
@@ -113,7 +113,7 @@ void DioGainHardwareButton::paintButton(juce::Graphics& g, bool isOver, bool isD
     g.setColour(juce::Colours::white.withAlpha(pressed ? 0.015f : 0.1f));
     g.fillRoundedRectangle(r.reduced(3.5f).removeFromTop(4.0f), 1.0f);
     if (active) pilotLamp(g, r.getX() + 11.0f, r.getCentreY(), green, true, 3.0f);
-    text(g, getButtonText(), r.getX() + (active ? 18.0f : 4.0f), r.getY() + (pressed ? 1 : 0),
+    drawLabel(g, getButtonText(), r.getX() + (active ? 18.0f : 4.0f), r.getY() + (pressed ? 1 : 0),
          r.getWidth() - (active ? 20.0f : 8.0f), r.getHeight(), 11.0f,
          pressed ? ivory : Color(0xff131618), true, juce::Justification::centred);
 }
@@ -247,16 +247,16 @@ void DioGainAudioProcessorEditor::drawHeader(juce::Graphics& g) const {
     const float w = advanced_ ? advancedWidth : practicalWidth;
     // Embossed nameplate, independent original identity.
     bevel(g, { 33, 20, 54, 58 }, 5, Color(0xff5a6266), Color(0xff292f33));
-    text(g, "DG", 39, 32, 43, 35, 26, green, true, juce::Justification::centred);
-    text(g, "DioGAIN", 99, 19, 310, 45, 33, ivory, true);
-    text(g, advanced_ ? "DIOALEX MUSIC TOOLS  /  INPUT LEVEL ANALYZER" : "DIOALEX MUSIC TOOLS",
+    drawLabel(g, "DG", 39, 32, 43, 35, 26, green, true, juce::Justification::centred);
+    drawLabel(g, "DioGAIN", 99, 19, 310, 45, 33, ivory, true);
+    drawLabel(g, advanced_ ? "DIOALEX MUSIC TOOLS  /  INPUT LEVEL ANALYZER" : "DIOALEX MUSIC TOOLS",
          100, advanced_ ? 60.0f : 91.0f, advanced_ ? 440.0f : 265.0f,
          16, 9.2f, muted, true);
-    if (advanced_) text(g, "SCALE", advancedWidth - 147, 17, 48, 25, 9.0f, ivory, true,
+    if (advanced_) drawLabel(g, "SCALE", advancedWidth - 147, 17, 48, 25, 9.0f, ivory, true,
                         juce::Justification::centredRight);
     g.setColour(Color(0xffaab0af).withAlpha(0.38f));
     g.drawHorizontalLine(109, 30, w - 30);
-    text(g, "MODE", advanced_ ? w - 344 : 127, 63, 45, 26, 10, ivory, true);
+    drawLabel(g, "MODE", advanced_ ? w - 344 : 127, 63, 45, 26, 10, ivory, true);
 }
 
 void DioGainAudioProcessorEditor::paint(juce::Graphics& g) {
@@ -268,7 +268,7 @@ void DioGainAudioProcessorEditor::paint(juce::Graphics& g) {
     drawHeader(g);
     drawMeter(g, { 25, 133, 340, 587 }, reading_);
     if (advanced_) drawAdvancedPanel(g, reading_);
-    text(g, "DIOGAIN  •  V1.1  •  ZERO LATENCY  •  MONITOR ONLY",
+    drawLabel(g, "DIOGAIN  •  V1.1  •  ZERO LATENCY  •  MONITOR ONLY",
          35, 724, w - 70, 19, 9.8f, Color(0xff9ea49d), true,
          juce::Justification::centred);
     g.restoreState();
@@ -278,9 +278,9 @@ void DioGainAudioProcessorEditor::drawMeter(juce::Graphics& g, Rect frame,
                                               const diogain::MeterReading& reading) const {
     bevel(g, frame, 5.0f, Color(0xffaab1b5), Color(0xff4c555a));
     inset(g, frame.reduced(7).withTrimmedTop(36).withTrimmedBottom(37), 5.0f);
-    text(g, "INPUT / RMS", frame.getX() + 15, frame.getY() + 6, 209, 28,
+    drawLabel(g, "INPUT / RMS", frame.getX() + 15, frame.getY() + 6, 209, 28,
          13.6f, Color(0xff131719), true);
-    text(g, reading.channelCount == 2 ? "STEREO" : "MONO",
+    drawLabel(g, reading.channelCount == 2 ? "STEREO" : "MONO",
          frame.getRight() - 82, frame.getY() + 8, 66, 22, 10, Color(0xff343b3e), true,
          juce::Justification::centredRight);
 
@@ -289,15 +289,15 @@ void DioGainAudioProcessorEditor::drawMeter(juce::Graphics& g, Rect frame,
     constexpr float firstBarX = 132.0f;
     constexpr float secondBarX = 236.0f;
     constexpr float barWidth = 69.0f;
-    text(g, reading.channelCount == 2 ? "L" : "MIC", 133, 176, 68, 19, 11, muted,
+    drawLabel(g, reading.channelCount == 2 ? "L" : "MIC", 133, 176, 68, 19, 11, muted,
          true, juce::Justification::centred);
-    text(g, reading.channelCount == 2 ? "R" : "--", 237, 176, 68, 19, 11, muted,
+    drawLabel(g, reading.channelCount == 2 ? "R" : "--", 237, 176, 68, 19, 11, muted,
          true, juce::Justification::centred);
 
     for (int db = 0; db >= -44; --db) {
         float y = top + (-db) * step;
         if (db % 4 == 0 || db == -14 || db == -16 || db == -18 || db == -20) {
-            text(g, juce::String(db), 58, y - 4.0f, 49, 17, 10.6f,
+            drawLabel(g, juce::String(db), 58, y - 4.0f, 49, 17, 10.6f,
                  (db >= -20 && db <= -14) ? green : Color(0xffaeb5a7),
                  db == -18 || db == -16, juce::Justification::centredRight);
         }
@@ -334,9 +334,9 @@ void DioGainAudioProcessorEditor::drawMeter(juce::Graphics& g, Rect frame,
     bevel(g, statusBar, 4, Color(0xff343c3a), Color(0xff111714), true);
     pilotLamp(g, statusBar.getX() + 18, statusBar.getCentreY(), color,
               status != diogain::LevelStatus::noSignal || clipped, 6);
-    text(g, "RMS " + formatDb(reading.statusRmsDb()) + " dBFS",
+    drawLabel(g, "RMS " + formatDb(reading.statusRmsDb()) + " dBFS",
          statusBar.getX() + 32, statusBar.getY() + 4, 144, 26, 12.5f, ivory, true);
-    text(g, clipped ? "CLIP" : levelText(status), statusBar.getX() + 170,
+    drawLabel(g, clipped ? "CLIP" : levelText(status), statusBar.getX() + 170,
          statusBar.getY() + 4, 131, 26, 11.4f, color, true,
          juce::Justification::centredRight);
 }
@@ -351,38 +351,38 @@ void DioGainAudioProcessorEditor::drawAdvancedPanel(juce::Graphics& g,
 
     bevel(g, { 384, 133, 490, 229 }, 5, Color(0xff9ca5a9), Color(0xff4a5154));
     inset(g, { 398, 147, 462, 198 }, 5);
-    text(g, "RECORDING LEVEL", 418, 164, 300, 27, 13, Color(0xffc0c5bc), true);
-    text(g, "RMS", 418, 202, 91, 26, 12, muted, true);
-    text(g, formatDb(reading.statusRmsDb()), 417, 225, 271, 70, 57, ivory, true);
-    text(g, "dBFS", 691, 255, 84, 34, 17, muted, true);
+    drawLabel(g, "RECORDING LEVEL", 418, 164, 300, 27, 13, Color(0xffc0c5bc), true);
+    drawLabel(g, "RMS", 418, 202, 91, 26, 12, muted, true);
+    drawLabel(g, formatDb(reading.statusRmsDb()), 417, 225, 271, 70, 57, ivory, true);
+    drawLabel(g, "dBFS", 691, 255, 84, 34, 17, muted, true);
     g.setColour(statusColor.withAlpha(0.1f));
     g.fillRoundedRectangle({ 418, 299, 418, 37 }, 4);
     g.setColour(statusColor.withAlpha(0.48f));
     g.drawRoundedRectangle({ 418, 299, 418, 37 }, 4, 1.0f);
     pilotLamp(g, 438, 318, statusColor, state != diogain::LevelStatus::noSignal || clipped, 7.0f);
-    text(g, clipped ? "CLIP DETECTADO" :
+    drawLabel(g, clipped ? "CLIP DETECTADO" :
                hotPeak ? "PICO ALTO - CUIDADO" : levelText(state),
          458, 300, 369, 35, 18, statusColor, true);
 
     bevel(g, { 384, 374, 490, 225 }, 5, Color(0xff9ca5a9), Color(0xff4a5154));
     inset(g, { 399, 388, 460, 125 }, 5);
-    text(g, "PEAK / PEAK HOLD", 416, 393, 240, 21, 12.5f, ivory, true);
-    text(g, reading.channelCount == 2 ? "LEFT" : "MIC", 417, 421, 133, 23, 10.5f, muted, true);
-    text(g, "RIGHT", 630, 421, 132, 23, 10.5f, muted, true);
-    text(g, formatDb(reading.channels[0].peakDb), 414, 449, 200, 46, 34, ivory, true);
-    text(g, reading.channelCount == 2 ? formatDb(reading.channels[1].peakDb) : "--",
+    drawLabel(g, "PEAK / PEAK HOLD", 416, 393, 240, 21, 12.5f, ivory, true);
+    drawLabel(g, reading.channelCount == 2 ? "LEFT" : "MIC", 417, 421, 133, 23, 10.5f, muted, true);
+    drawLabel(g, "RIGHT", 630, 421, 132, 23, 10.5f, muted, true);
+    drawLabel(g, formatDb(reading.channels[0].peakDb), 414, 449, 200, 46, 34, ivory, true);
+    drawLabel(g, reading.channelCount == 2 ? formatDb(reading.channels[1].peakDb) : "--",
          625, 449, 169, 46, 34, ivory, true);
     pilotLamp(g, 825, 442, hot, clipped, 8);
-    text(g, "OVER", 785, 453, 44, 18, 10, clipped ? hot : muted, true);
+    drawLabel(g, "OVER", 785, 453, 44, 18, 10, clipped ? hot : muted, true);
     const auto maxHold = std::max(reading.channels[0].peakHoldDb,
                                   reading.channels[1].peakHoldDb);
-    text(g, "MAX " + formatDb(maxHold) + " dBFS", 416, 488, 250, 19,
+    drawLabel(g, "MAX " + formatDb(maxHold) + " dBFS", 416, 488, 250, 19,
          11.0f, muted, true);
 
     bevel(g, { 384, 611, 490, 105 }, 5, Color(0xff9ca5a9), Color(0xff4a5154));
     inset(g, { 398, 623, 462, 78 }, 4);
-    text(g, "TARGET WINDOW", 416, 631, 250, 22, 12.5f, muted, true);
-    text(g, "-18 to -16 dBFS", 415, 654, 270, 31, 19, green, true);
-    text(g, "TOLERANCE +/- 2 dB   /   -20 to -14 dBFS", 644, 654, 194, 30,
+    drawLabel(g, "TARGET WINDOW", 416, 631, 250, 22, 12.5f, muted, true);
+    drawLabel(g, "-18 to -16 dBFS", 415, 654, 270, 31, 19, green, true);
+    drawLabel(g, "TOLERANCE +/- 2 dB   /   -20 to -14 dBFS", 644, 654, 194, 30,
          10.5f, muted, true, juce::Justification::centredRight);
 }
