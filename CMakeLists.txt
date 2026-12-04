@@ -31,6 +31,7 @@ if(DC23_BUILD_PLUGIN)
         COPY_PLUGIN_AFTER_BUILD FALSE
         VST3_CATEGORIES Fx)
 
+    juce_add_binary_data(DMTBrandAssets SOURCES Assets/DMT_Logo_Violet.png)
     juce_generate_juce_header(DC23Plugin)
 
     target_sources(DC23Plugin PRIVATE
@@ -41,6 +42,7 @@ if(DC23_BUILD_PLUGIN)
     target_compile_definitions(DC23Plugin PUBLIC
         JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
     target_link_libraries(DC23Plugin PRIVATE
+        DMTBrandAssets
         juce::juce_audio_utils
         PUBLIC juce::juce_recommended_config_flags
                juce::juce_recommended_warning_flags)

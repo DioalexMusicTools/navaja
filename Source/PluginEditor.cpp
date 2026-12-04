@@ -471,6 +471,13 @@ void DC23AudioProcessorEditor::paint(juce::Graphics& g) {
     g.drawText("0% DRY    /    50% BLEND    /    100% WET", 474, 20, 330, 16,
                juce::Justification::centred);
 
+    // Reusable DMT brand mark tinted to DC-23's violet palette.
+    static const auto dmtBrand = juce::ImageCache::getFromMemory(
+        BinaryData::DMT_Logo_Violet_png, BinaryData::DMT_Logo_Violet_pngSize);
+    if (dmtBrand.isValid())
+        g.drawImage(dmtBrand, 1101, 30, 216, 61, 0, 0,
+                    dmtBrand.getWidth(), dmtBrand.getHeight());
+
     // Audio-reactive meter in the header.
     g.setColour(juce::Colour(0xff0b0b1b));
     g.fillRoundedRectangle(juce::Rectangle<float>(1104, 99, 216, 33), 6.0f);
