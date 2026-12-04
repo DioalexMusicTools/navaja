@@ -12,3 +12,5 @@
 Source branches: [DioGain red](https://github.com/DioalexMusicTools/navaja/tree/dmt-diogain-v1.2-red), [DioVERB](https://github.com/DioalexMusicTools/navaja/tree/dmt-dioverb-branded), [DC-23](https://github.com/DioalexMusicTools/navaja/tree/dmt-dc23-branded).
 
 **To build:** Actions → DMT Bundle v1.0 → download macOS and Windows artifacts after successful jobs. Preserve plugin IDs and settings of existing projects; back up projects and presets before replacing earlier plugin versions.
+
+Build-source fix: branded editors explicitly include JUCE-generated BinaryData.h for consistent compilation on both platforms.
